@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trainingstagebuch</title>
+<meta name="description" content="Persönliches Trainingstagebuch">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#00527f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>try{const t=localStorage.getItem('tt-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="update" class="hinweisleiste" hidden>Eine neue Version ist bereit. <button type="button" data-a="update">Neu laden</button></div>
+<main id="app" tabindex="-1"><p class="leer">Wird geladen …</p></main>
+<nav id="nav" aria-label="Hauptmenü">
+  <a href="#start"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Start</a>
+  <a href="#verlauf"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>Verlauf</a>
+  <a href="#auswertung"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg>Auswertung</a>
+  <a href="#einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Einstellungen</a>
+</nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
