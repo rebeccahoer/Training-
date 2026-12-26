@@ -28,8 +28,8 @@ const STANDARD = {
   plan: PLAN,
   letzteSicherung: null
 };
-const FARBEN = {1: ['#257de0', '#338ced'], 2: ['#f47230', '#e76624'], 3: ['#00b894', '#00a888'], 4: ['#f2a600', '#d28e05'],
-  5: ['#ee7fac', '#e24d8b'], 6: ['#008a17', '#0aac23'], 7: ['#6a4ce2', '#9887ef'], 8: ['#ec4647', '#eb6263']};
+const FARBEN = {1: ['#9cc9f5', '#9cc9f5'], 2: ['#ffbe98', '#ffbe98'], 3: ['#93dfd0', '#93dfd0'], 4: ['#fbe08a', '#fbe08a'],
+  5: ['#ff8fbd', '#ff8fbd'], 6: ['#a9d99a', '#a9d99a'], 7: ['#c3aef2', '#c3aef2'], 8: ['#f59a9a', '#f59a9a']};
 const FELDER = {distanz: 'Distanz (km)', hm: 'Höhenmeter (hm)', puls: 'Durchschnittspuls', kraft: 'Übungen mit Sätzen und Cardio-Geräte'};
 const EINHEITEN = ['Stockwerke', 'm', 'km', 'kcal'];
 const GERAETE = ['Stiegen steigen', 'Rudern', 'Radfahren', 'Laufband', 'Crosstrainer'];
@@ -490,7 +490,7 @@ function einstellungen() {
     <input type="file" id="datei" accept=".json,application/json,text/plain" hidden>
     <p class="klein">Deine Daten liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Nur eine Sicherungsdatei schützt davor.</p>
     <p class="klein">Schutz vor automatischem Löschen: ${schutz === true ? 'aktiv' : schutz === false ? 'vom Browser noch nicht zugesagt' : 'nicht feststellbar'}.</p>
-    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 4</p>`;
+    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 5</p>`;
 }
 let P = null;            // Plantag in Bearbeitung
 function planSeite(nr) {
@@ -631,7 +631,7 @@ function setzeTheme() {
   const r = document.documentElement;
   if (E.theme === 'auto') delete r.dataset.theme; else r.dataset.theme = E.theme;
   try { localStorage.setItem('tt-theme', E.theme); } catch (e) { /* egal */ }
-  $('meta[name=theme-color]').content = dunkel() ? '#0a4567' : '#00527f';
+  $('meta[name=theme-color]').content = dunkel() ? '#4d2539' : '#ffd1e3';
 }
 const formAktiv = () => /^#(neu|eintrag-|plan-)/.test(location.hash);
 let hashAlt = null;

@@ -1,9 +1,10 @@
 /* Farben: heller und dunkler Modus */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0d1419);--flaeche:light-dark(#eef4f8,#18232b);--ink:light-dark(#0c1a24,#f1f6f9);
---ink2:light-dark(#43545f,#a9b8c2);--linie:light-dark(#b9c8d2,#364651);--haupt:light-dark(#00527f,#0a4567);
---akzent:light-dark(#00639a,#6bbcf0);--aufakzent:light-dark(#fff,#06202f);--rot:light-dark(#c01525,#ff8c8c);
---marke:#ffcf3f;--gut:light-dark(#006c10,#6fd67d);--blass:light-dark(#9dc1d8,#35617f)}
+--bg:light-dark(#fffbfd,#1c1319);--flaeche:light-dark(#fdeef5,#2b1e27);--ink:light-dark(#33101f,#fbeef4);
+--ink2:light-dark(#6b4457,#d3b3c3);--linie:light-dark(#cc8fab,#7d5a6c);--haupt:light-dark(#ffd1e3,#4d2539);
+--auf:light-dark(#3a0f23,#ffeaf3);--auf2:light-dark(#66314a,#f0c4d7);--spur:light-dark(#ffffffb8,#ffffff2b);
+--akzent:light-dark(#a6195f,#ffa9cd);--fuell:light-dark(#f9aecd,#f3a3c5);--aufakzent:#3a0f23;--rand:light-dark(#d9709f,#f3a3c5);--balken:light-dark(#cf3f83,#ff9cc6);
+--rot:light-dark(#b3131f,#ff9d9d);--marke:#fff0b8;--gut:light-dark(#1f6b3a,#a5e3b8);--blass:light-dark(#dccbf2,#6d5a86)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -18,9 +19,9 @@ a{color:var(--akzent)}
 :focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
 /* Schaltflächen und Felder */
 button,.btn{font:inherit;font-weight:600;min-height:48px;padding:10px 16px;border-radius:12px;border:2px solid var(--linie);background:var(--bg);color:var(--ink);cursor:pointer;touch-action:manipulation}
-button.voll,.btn.voll{background:var(--akzent);border-color:var(--akzent);color:var(--aufakzent)}
+button.voll,.btn.voll{background:var(--fuell);border-color:var(--rand);color:var(--aufakzent)}
 button.gefahr{color:var(--rot);border-color:currentColor}
-button[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--aufakzent)}
+button[aria-pressed=true]{background:var(--fuell);border-color:var(--rand);color:var(--aufakzent)}
 button.link{border:0;background:none;color:var(--akzent);padding:10px 8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 input,select,textarea{font:inherit;width:100%;min-height:50px;padding:10px 12px;border-radius:12px;border:2px solid var(--linie);background:var(--bg);color:var(--ink)}
@@ -36,7 +37,7 @@ label.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight
 .gitter button{min-height:58px;text-align:left;display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
 .skala{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.skala button{padding:8px 2px}
 .stimm{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.stimm button{padding:8px 4px}
-.punkt{width:14px;height:14px;border-radius:50%;flex:none;display:inline-block;box-shadow:0 0 0 2px var(--bg)}
+.punkt{width:14px;height:14px;border-radius:50%;flex:none;display:inline-block;border:1px solid #0000004d}
 .fehler{color:var(--rot);font-weight:600}
 /* Navigation */
 #nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--linie);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
@@ -44,15 +45,15 @@ label.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight
 #nav a[aria-current]{color:var(--akzent);box-shadow:inset 0 3px var(--akzent)}
 #nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 /* Startseite */
-.woche{background:var(--haupt);color:#fff;margin:0 calc(50% - 50vw);padding:calc(18px + env(safe-area-inset-top)) max(16px,calc(50vw - 364px)) 22px}
-.woche h1{padding:0;font-size:24px}.woche .klein{color:#d5e8f4}
+.woche{background:var(--haupt);color:var(--auf);margin:0 calc(50% - 50vw);padding:calc(18px + env(safe-area-inset-top)) max(16px,calc(50vw - 364px)) 22px}
+.woche h1{padding:0;font-size:24px}.woche .klein{color:var(--auf2)}
 .ziele{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}
 .ziele b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
-.balken{height:12px;border-radius:6px;background:#ffffff3d;overflow:hidden;margin-top:8px}.balken i{display:block;height:100%;background:var(--marke);border-radius:6px}
+.balken{height:12px;border-radius:6px;background:var(--spur);overflow:hidden;margin-top:8px}.balken i{display:block;height:100%;background:var(--balken);border-radius:6px}
 .tage{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:20px;text-align:center;font-size:13px}
 .tage div{display:flex;flex-direction:column;justify-content:end;height:104px}
-.tage i{background:#fff;border-radius:4px 4px 0 0;display:block}.tage span{border-top:2px solid #ffffff80;padding-top:4px}
-.tage .heute span{font-weight:700;border-color:var(--marke);color:var(--marke)}
+.tage i{background:var(--balken);border-radius:4px 4px 0 0;display:block}.tage span{border-top:2px solid var(--auf2);padding-top:4px}
+.tage .heute span{font-weight:700;border-top-width:4px}
 .gross{width:100%;min-height:66px;font-size:20px;margin-top:18px}
 .karte{background:var(--flaeche);border-radius:14px;padding:16px;margin:16px 0}
 .karte .knopfe{margin-top:12px}
@@ -69,7 +70,7 @@ label.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight
 .kal .wt{font-size:14px;color:var(--ink2);padding:4px 0}
 .kal button{padding:6px 0;min-height:58px;border-width:1px;display:flex;flex-direction:column;align-items:center;gap:5px;font-weight:500}
 .kal button.heute{border:2px solid var(--akzent)}
-.kal .pkte{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.kal .punkt{width:10px;height:10px;box-shadow:0 0 0 1px var(--bg)}
+.kal .pkte{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.kal .punkt{width:10px;height:10px}
 /* Auswertung */
 .werte{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin:16px 0}
 .werte b{font-size:32px;line-height:1.15;display:block;font-variant-numeric:tabular-nums}
@@ -77,7 +78,7 @@ label.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight
 .saeulen{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:210px;margin-top:14px}
 .saeulen button{border:0;border-radius:6px;background:none;padding:0;display:flex;flex-direction:column;justify-content:end;align-items:center;font-size:13px;font-weight:500;color:var(--ink)}
 .saeulen i{width:min(36px,80%);background:var(--blass);border-radius:4px 4px 0 0;min-height:1px}
-.saeulen .aktiv i{background:var(--akzent)}.saeulen .aktiv{font-weight:700}
+.saeulen .aktiv i{background:var(--balken)}.saeulen .aktiv{font-weight:700}
 .saeulen span{border-top:1px solid var(--linie);width:100%;padding-top:4px;white-space:nowrap}
 .paar{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--linie)}.paar>:last-child{text-align:right}
 /* Krafttraining */
