@@ -1,5 +1,5 @@
 // Macht die App offline verfügbar. Bei jeder neuen App-Version die Nummer erhöhen.
-const VERSION = 'trainingstagebuch-1';
+const VERSION = 'trainingstagebuch-2';
 const DATEIEN = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(DATEIEN.map(d => new Request(d, {cache: 'reload'}))))));

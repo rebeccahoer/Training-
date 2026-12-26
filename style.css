@@ -87,6 +87,7 @@ label.check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight
 .tipp{background:var(--flaeche);border-radius:10px;padding:12px;margin-top:10px;font-size:16px}
 .speichern{position:sticky;bottom:calc(63px + env(safe-area-inset-bottom));background:var(--bg);padding:10px 0;margin-top:20px;z-index:3;display:flex;gap:10px;border-top:1px solid var(--linie)}
 .speichern .voll{flex:2;min-height:58px;font-size:19px}.speichern button{flex:1}
+.cardio{display:grid;grid-template-columns:1fr 1fr 1.45fr;gap:8px;margin-top:12px}.cardio select{padding:10px 6px}
 /* Dialog und Meldungen */
 dialog{border:0;border-radius:18px;padding:22px;width:min(440px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 10px 50px #0008}
 dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog .knopfe{margin-top:20px}dialog .knopfe button{flex:1 1 130px}
@@ -94,3 +95,4 @@ dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog .knopfe{margin-t
 #toast.da{opacity:1}
 .hinweisleiste{background:var(--marke);color:#1b1500;padding:8px 16px;text-align:center}.hinweisleiste button{color:#1b1500;background:none;border-color:#1b1500;min-height:44px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:400px){.gitter button{padding:10px 9px;gap:7px;font-size:16px}.uebung{padding:12px 10px}.cardio{grid-template-columns:1fr 1fr 1.75fr;gap:6px}.cardio select{font-size:16px;padding:10px 2px}}

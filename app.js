@@ -22,7 +22,10 @@ const STANDARD = {
 };
 const FARBEN = {1: ['#257de0', '#338ced'], 2: ['#f47230', '#e76624'], 3: ['#00b894', '#00a888'], 4: ['#f2a600', '#d28e05'],
   5: ['#ee7fac', '#e24d8b'], 6: ['#008a17', '#0aac23'], 7: ['#6a4ce2', '#9887ef'], 8: ['#ec4647', '#eb6263']};
-const FELDER = {distanz: 'Distanz (km)', hm: 'Höhenmeter (hm)', puls: 'Durchschnittspuls', kraft: 'Übungen mit Sätzen (Kraft)'};
+const FELDER = {distanz: 'Distanz (km)', hm: 'Höhenmeter (hm)', puls: 'Durchschnittspuls', kraft: 'Übungen mit Sätzen und Cardio-Geräte'};
+const EINHEITEN = ['Stockwerke', 'm', 'km', 'kcal'];
+const GERAETE = ['Stepper', 'Rudergerät', 'Laufband', 'Crosstrainer', 'Ergometer'];
+const einheitFuer = n => /step|trepp|stair/i.test(n) ? 'Stockwerke' : /ruder/i.test(n) ? 'm' : 'km';
 const WERTE = {'': 'Kein Leistungswert', hmh: 'Höhenmeter pro Stunde', tempo: 'Tempo (min/km)', kmh: 'Geschwindigkeit (km/h)'};
 const BEFINDEN = ['', 'Sehr schlecht', 'Schlecht', 'Mittel', 'Gut', 'Sehr gut'];
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -142,6 +145,21 @@ function kraftVorschlag(name, bis, ohne) {
   else { s.forEach(x => { const max = x.kg ? E.wdhMax : 20; if (x.wdh < max) x.wdh++; }); grund = 'Eine Wiederholung mehr pro Satz.'; }
   return {letzte: l.u.saetze, datum: l.t.datum, neu: s, grund};
 }
+// Cardio-Gerät: zuerst mehr Menge in gleicher Zeit, ohne Menge etwas mehr Minuten
+function cardioVorschlag(name, bis, ohne) {
+  if (!name.trim()) return null;
+  let l; for (const t of T) if (t.datum <= bis && t.id !== ohne) { const c = (t.cardio || []).find(c => gleich(c.name, name)); if (c) { l = {t, c}; break; } }
+  if (!l) return null;
+  const neu = {...l.c}, schritt = {Stockwerke: 1, m: 50, km: .1, kcal: 5}[neu.einheit];
+  let grund;
+  if (l.t.anstrengung >= 9) grund = 'Letztes Mal war sehr anstrengend, daher gleich bleiben.';
+  else if (neu.menge) { neu.menge = +(Math.max(neu.menge + schritt, Math.round(neu.menge * 1.05 / schritt) * schritt)).toFixed(2); grund = neu.min ? 'Etwas mehr in der gleichen Zeit.' : 'Rund 5 % mehr.'; }
+  else if (neu.min < 60) { neu.min = Math.min(60, neu.min + Math.max(1, Math.round(neu.min * .05))); grund = 'Etwas länger als letztes Mal.'; }
+  else grund = 'Lang genug. Steigere jetzt lieber das Tempo oder den Widerstand.';
+  return {letzte: l.c, datum: l.t.datum, neu, grund};
+}
+const cardioText = c => [c.menge ? `${zahl(c.menge, 2)} ${c.einheit}` : '', c.min ? `${zahl(c.min)} min` : ''].filter(Boolean).join(' in ');
+const cardioZuText = c => ({name: c.name, min: text(c.min), menge: text(c.menge), einheit: c.einheit});
 const satzText = s => s.map(x => x.kg ? `${x.wdh} × ${zahl(x.kg, 2)} kg` : `${x.wdh} ×`).join(', ');
 
 function leistung(a, wert) {
@@ -154,7 +172,7 @@ const wertText = (v, w) => w === 'tempo' ? tempo(v) + ' min/km' : zahl(v, w === 
 const REKORDE = [['dauer', 'Längste Dauer', v => dauer(v) + ' h'], ['distanz', 'Weiteste Distanz', v => zahl(v, 1) + ' km'], ['hm', 'Meiste Höhenmeter', v => zahl(v) + ' hm']];
 function neueRekorde(t) {
   const alt = T.filter(x => x.id !== t.id && x.datum <= t.datum), r = [];
-  if (!t.uebungen) for (const [k, n, f] of REKORDE) {
+  if (!t.uebungen && !t.cardio) for (const [k, n, f] of REKORDE) {
     const m = Math.max(0, ...alt.filter(x => x.sport === t.sport).map(x => x[k] || 0));
     if (m && t[k] > m) r.push(`${n}: ${f(t[k])}`);
   }
@@ -162,6 +180,10 @@ function neueRekorde(t) {
     const m = Math.max(0, ...alt.flatMap(x => x.uebungen || []).filter(x => gleich(x.name, u.name)).flatMap(x => x.saetze.map(s => s.kg)));
     const n = Math.max(...u.saetze.map(s => s.kg));
     if (m && n > m) r.push(`${u.name}: ${zahl(n, 2)} kg`);
+  }
+  for (const c of t.cardio || []) if (c.menge) {
+    const m = Math.max(0, ...alt.flatMap(x => x.cardio || []).filter(x => gleich(x.name, c.name) && x.einheit === c.einheit).map(x => x.menge || 0));
+    if (m && c.menge > m) r.push(`${c.name}: ${zahl(c.menge, 2)} ${c.einheit}`);
   }
   return r;
 }
@@ -178,6 +200,7 @@ function eintrag(t) {
   if (t.distanz) d.push(zahl(t.distanz, 1) + ' km');
   if (t.hm) d.push(zahl(t.hm) + ' hm');
   if (t.uebungen?.length) d.push(t.uebungen.map(u => esc(u.name)).join(', '));
+  if (t.cardio?.length) d.push(t.cardio.map(c => `${esc(c.name)} ${esc(cardioText(c))}`).join(', '));
   if (t.anstrengung) d.push('Anstrengung ' + t.anstrengung);
   return `<li><a class="eintrag" href="#eintrag-${esc(t.id)}">${punkt(s)}<span class="mitte"><b>${esc(s.name)}</b><span class="klein">${TAGE[wtag(t.datum)]}, ${datum(t.datum)}${d.length ? ' · ' + d.join(' · ') : ''}</span></span><span class="dauer">${dauer(t.dauer)} h</span></a></li>`;
 }
@@ -230,14 +253,14 @@ function formular(id) {
   if (id && !t) { location.hash = '#verlauf'; return; }
   let e = null;
   try { e = JSON.parse(localStorage.getItem(ENTWURF)); } catch (x) { /* kein Entwurf */ }
-  if (e && e.id === (id || null) && Array.isArray(e.uebungen)) { F = e; F.wieder = true; }
+  if (e && e.id === (id || null) && Array.isArray(e.uebungen)) { F = e; F.cardio ||= []; F.wieder = true; }
   else if (t) F = {id: t.id, datum: t.datum, sport: t.sport, std: String(Math.floor(t.dauer / 60)), min: String(t.dauer % 60), distanz: text(t.distanz), hm: text(t.hm), puls: text(t.puls),
-    anstrengung: t.anstrengung || 0, befinden: t.befinden || 0, notiz: t.notiz || '', uebungen: (t.uebungen || []).map(u => ({name: u.name, saetze: u.saetze.map(s => ({wdh: text(s.wdh), kg: text(s.kg)}))}))};
-  else F = {id: null, datum: heute(), sport: '', std: '', min: '', distanz: '', hm: '', puls: '', anstrengung: 0, befinden: 0, notiz: '', uebungen: []};
+    anstrengung: t.anstrengung || 0, befinden: t.befinden || 0, notiz: t.notiz || '', uebungen: (t.uebungen || []).map(u => ({name: u.name, saetze: u.saetze.map(s => ({wdh: text(s.wdh), kg: text(s.kg)}))})), cardio: (t.cardio || []).map(cardioZuText)};
+  else F = {id: null, datum: heute(), sport: '', std: '', min: '', distanz: '', hm: '', puls: '', anstrengung: 0, befinden: 0, notiz: '', uebungen: [], cardio: []};
   zeichneFormular();
 }
 function zeichneFormular(fehler) {
-  const s = F.sport ? sport(F.sport) : null, hat = f => s && (s.felder.includes(f) || (f === 'kraft' ? F.uebungen.length : F.id && F[f]));
+  const s = F.sport ? sport(F.sport) : null, hat = f => s && (s.felder.includes(f) || (f === 'kraft' ? F.uebungen.length || F.cardio.length : F.id && F[f]));
   const wahl = E.sportarten.filter(x => !x.aus || x.id === F.sport);
   const namen = [...new Set(T.flatMap(t => (t.uebungen || []).map(u => u.name)))].sort((a, b) => a.localeCompare(b, 'de'));
   const zf = (k, n, m) => hat(k) ? `<label>${n}<input id="f-${k}" data-f="${k}" inputmode="${m}" autocomplete="off" value="${esc(F[k])}"></label>` : '';
@@ -259,16 +282,23 @@ function zeichneFormular(fehler) {
     <div class="speichern"><button data-a="abbrechen">Abbrechen</button>${s ? '<button class="voll" data-a="speichern">Speichern</button>' : ''}</div>`;
 }
 function kraftFelder() {
-  const letztes = !F.uebungen.length && T.find(t => t.sport === F.sport && t.id !== F.id && t.uebungen?.length);
+  const letztes = !F.uebungen.length && !F.cardio.length && T.find(t => t.sport === F.sport && t.id !== F.id && (t.uebungen?.length || t.cardio?.length));
   return `<div class="feld"><div class="titel">Übungen</div>${letztes ? `<button type="button" data-a="wiederholen" data-v="${esc(letztes.id)}">Übungen vom ${datum(letztes.datum)} laden, leicht gesteigert</button>` : ''}
   ${F.uebungen.map((u, i) => {
     const v = kraftVorschlag(u.name, F.datum, F.id);
     return `<div class="uebung"><div class="zeile"><label>Übung ${i + 1}<input id="u-${i}" data-u="${i}" list="namen" maxlength="80" autocomplete="off" value="${esc(u.name)}"></label><button type="button" class="link" style="flex:none" data-a="uebung-weg" data-i="${i}">Entfernen</button></div>
     ${v ? `<div class="tipp">Letztes Mal (${datum(v.datum)}): ${satzText(v.letzte)}<br><b>Heute: ${satzText(v.neu)}</b><br><span class="klein">${esc(v.grund)}</span><div class="knopfe" style="margin-top:8px"><button type="button" data-a="uebernehmen" data-i="${i}">Vorschlag eintragen</button></div></div>` : ''}
-    <div class="satz kopf"><span></span><span>Wiederholungen</span><span>Gewicht (kg)</span><span></span></div>
+    <div class="satz kopf"><span></span><span>Wdh.</span><span>Gewicht (kg)</span><span></span></div>
     ${u.saetze.map((s, j) => `<div class="satz"><b>${j + 1}</b><input id="s-${i}-${j}-w" aria-label="Satz ${j + 1} Wiederholungen" data-s="${i},${j},wdh" inputmode="numeric" autocomplete="off" value="${esc(s.wdh)}"><input id="s-${i}-${j}-k" aria-label="Satz ${j + 1} Gewicht in kg" data-s="${i},${j},kg" inputmode="decimal" autocomplete="off" value="${esc(s.kg)}"><button type="button" aria-label="Satz ${j + 1} entfernen" data-a="satz-weg" data-i="${i}" data-j="${j}">✕</button></div>`).join('')}
     <button type="button" style="margin-top:10px;width:100%" data-a="satz" data-i="${i}">+ Satz</button></div>`;
-  }).join('')}<button type="button" style="margin-top:10px;width:100%" data-a="uebung">+ Übung</button></div>`;
+  }).join('')}<button type="button" style="margin-top:10px;width:100%" data-a="uebung">+ Übung</button></div>
+  <div class="feld"><div class="titel">Cardio-Geräte</div>${F.cardio.map((c, i) => {
+    const v = cardioVorschlag(c.name, F.datum, F.id);
+    return `<div class="uebung"><div class="zeile"><label>Gerät<input id="c-${i}-name" data-c="${i},name" list="geraete" maxlength="80" autocomplete="off" value="${esc(c.name)}"></label><button type="button" class="link" style="flex:none" data-a="cardio-weg" data-i="${i}">Entfernen</button></div>
+    ${v ? `<div class="tipp">Letztes Mal (${datum(v.datum)}): ${cardioText(v.letzte)}<br><b>Heute: ${cardioText(v.neu)}</b><br><span class="klein">${esc(v.grund)}</span><div class="knopfe" style="margin-top:8px"><button type="button" data-a="cardio-uebernehmen" data-i="${i}">Vorschlag eintragen</button></div></div>` : ''}
+    <div class="cardio"><label class="klein">Minuten<input id="c-${i}-min" data-c="${i},min" inputmode="numeric" autocomplete="off" value="${esc(c.min)}"></label><label class="klein">Menge<input id="c-${i}-menge" data-c="${i},menge" inputmode="decimal" autocomplete="off" value="${esc(c.menge)}"></label><label class="klein">Einheit<select id="c-${i}-einheit" data-c="${i},einheit">${EINHEITEN.map(e => `<option ${e === c.einheit ? 'selected' : ''}>${e}</option>`).join('')}</select></label></div></div>`;
+  }).join('')}<div class="knopfe">${['Stepper', 'Rudergerät'].map(g => `<button type="button" data-a="cardio" data-v="${g}">+ ${g}</button>`).join('')}<button type="button" data-a="cardio" data-v="">+ Anderes Gerät</button></div>
+  <datalist id="geraete">${[...new Set([...GERAETE, ...T.flatMap(t => (t.cardio || []).map(c => c.name))])].map(g => `<option value="${esc(g)}">`).join('')}</datalist></div>`;
 }
 const zuText = s => s.map(x => ({wdh: text(x.wdh), kg: text(x.kg)}));
 
@@ -277,7 +307,18 @@ function baue() {
   const f = (k, n, max, ganz) => { const v = lies(F[k], ganz); if (Number.isNaN(v) || v > max) throw Error(`${n}: Bitte eine Zahl bis ${zahl(max)} eingeben.`); return v || null; };
   if (!gueltig(F.datum)) throw Error('Bitte ein gültiges Datum wählen.');
   if (F.datum > heute()) throw Error('Das Datum liegt in der Zukunft.');
-  const m = (f('std', 'Stunden', 24, true) || 0) * 60 + (f('min', 'Minuten', 1440, true) || 0);
+  let m = (f('std', 'Stunden', 24, true) || 0) * 60 + (f('min', 'Minuten', 1440, true) || 0);
+  const cardio = [];
+  for (const c of F.cardio) {
+    if (!c.name.trim() && !c.min.trim() && !c.menge.trim()) continue;
+    if (!c.name.trim()) throw Error('Bitte beim Cardio-Gerät einen Namen eingeben.');
+    const min = lies(c.min, true), menge = lies(c.menge, c.einheit !== 'km');
+    if (Number.isNaN(min) || min > 1440 || Number.isNaN(menge) || menge > 100000) throw Error(`${c.name}: Bitte Minuten und Menge prüfen.`);
+    if (!min && !menge) throw Error(`${c.name}: Bitte Minuten oder Menge eingeben.`);
+    cardio.push({name: c.name.trim(), min: min || null, menge: menge || null, einheit: c.einheit});
+  }
+  // Reines Cardio ohne Gesamtdauer: Minuten der Geräte zusammenzählen
+  if (!m && cardio.length && cardio.every(c => c.min) && !F.uebungen.some(u => u.name.trim() || u.saetze.some(x => x.wdh.trim() || x.kg.trim()))) m = summe(cardio, c => c.min);
   if (!m) throw Error('Bitte die Dauer eingeben.');
   if (m > 1440) throw Error('Die Dauer darf höchstens 24 Stunden sein.');
   const alt = T.find(t => t.id === F.id), s = sport(F.sport), hat = k => s.felder.includes(k) || F.id;
@@ -299,6 +340,7 @@ function baue() {
     ueb.push({name: u.name.trim(), saetze});
   }
   if (ueb.length) t.uebungen = ueb;
+  if (cardio.length) t.cardio = cardio;
   return t;
 }
 
@@ -377,13 +419,19 @@ function fortschritt() {
     const top = Math.max(...u.saetze.map(s => s.kg)), wdh = Math.max(...u.saetze.map(s => s.wdh)), k = u.name.trim().toLowerCase(), x = kraft[k] ||= {name: u.name, erst: top, max: 0, wdh: 0, d: t.datum};
     x.max = Math.max(x.max, top); x.wdh = Math.max(x.wdh, wdh);
   }
+  const geraet = {};
+  for (const t of T) if (!S.aSport || t.sport === S.aSport) for (const c of t.cardio || []) {
+    const k = c.name.trim().toLowerCase() + (c.menge ? c.einheit : ''), x = geraet[k];
+    if (!x || (c.menge || c.min) > (x.menge || x.min)) geraet[k] = {...c, d: t.datum};
+  }
+  const cr = Object.values(geraet).map(x => `<div class="paar"><span>${esc(x.name)}</span><span><b>${cardioText(x)}</b><br><span class="klein">${datum(x.d)}</span></span></div>`).join('');
   const kr = Object.values(kraft).map(x => `<div class="paar"><span>${esc(x.name)}</span><span><b>${x.max ? zahl(x.max, 2) + ' kg' : x.wdh + ' Wiederholungen'}</b><br><span class="${x.max > x.erst ? 'auf' : 'klein'}">${x.max > x.erst ? `▲ +${zahl(x.max - x.erst, 2)} kg` : 'Bestwert'} seit ${datum(x.d)}</span></span></div>`).join('');
   const rek = sp.map(s => {
     const l = T.filter(t => t.sport === s.id); if (!l.length || s.felder.includes('kraft')) return '';
     return `<h3 style="margin-top:16px">${punkt(s)} ${esc(s.name)}</h3>` + REKORDE.map(([k, n, f]) => { const m = l.reduce((x, y) => (y[k] || 0) > (x[k] || 0) ? y : x); return m[k] ? `<div class="paar"><span>${n}</span><span><b>${f(m[k])}</b><br><span class="klein">${datum(m.datum)}</span></span></div>` : ''; }).join('');
   }).join('');
   return `<h2>Werde ich besser?</h2><p class="klein">Letzte 4 Wochen im Vergleich zu den 4 Wochen davor. Pausen und Gelände zählen mit, daher nur als Richtwert.</p>${zeilen || '<p>Trage Distanz oder Höhenmeter ein, dann erscheint hier dein Trend.</p>'}
-    ${kr ? `<h2>Kraft: Bestwerte</h2>${kr}` : ''}${rek ? `<h2>Bestleistungen</h2>${rek}` : ''}`;
+    ${kr ? `<h2>Kraft: Bestwerte</h2>${kr}` : ''}${cr ? `<h2>Cardio-Geräte: Bestwerte</h2>${cr}` : ''}${rek ? `<h2>Bestleistungen</h2>${rek}` : ''}`;
 }
 
 /* ---------- 10. Einstellungen ---------- */
@@ -405,7 +453,7 @@ function einstellungen() {
     <input type="file" id="datei" accept=".json,application/json,text/plain" hidden>
     <p class="klein">Deine Daten liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Nur eine Sicherungsdatei schützt davor.</p>
     <p class="klein">Schutz vor automatischem Löschen: ${schutz === true ? 'aktiv' : schutz === false ? 'vom Browser noch nicht zugesagt' : 'nicht feststellbar'}.</p>
-    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 1</p>`;
+    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 2</p>`;
 }
 async function sportBearbeiten(id) {
   const s = id ? E.sportarten.find(x => x.id === id) : {name: '', felder: ['distanz', 'hm', 'puls'], wert: ''}, n = T.filter(t => t.sport === id).length;
@@ -443,11 +491,11 @@ function zielSpeichern() {
 }
 
 /* ---------- 11. Export und Import ---------- */
-const sicherung = () => JSON.stringify({app: 'trainingstagebuch', version: 1, erstellt: new Date().toISOString(), einstellungen: E, wochenziele: W, trainings: T}, null, 1);
+const sicherung = () => JSON.stringify({app: 'trainingstagebuch', version: 2, erstellt: new Date().toISOString(), einstellungen: E, wochenziele: W, trainings: T}, null, 1);
 function csv() {
   const q = s => { s = String(s ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const z = [['Datum', 'Kalenderwoche', 'Sportart', 'Dauer (h:mm)', 'Dauer (Minuten)', 'Distanz (km)', 'Höhenmeter (hm)', 'Durchschnittspuls', 'Anstrengung (1-10)', 'Befinden', 'Übungen', 'Notiz']];
-  for (const t of T) z.push([datum(t.datum), kw(t.datum).w, sport(t.sport).name, dauer(t.dauer), t.dauer, text(t.distanz), text(t.hm), text(t.puls), text(t.anstrengung), BEFINDEN[t.befinden || 0], (t.uebungen || []).map(u => `${u.name}: ${satzText(u.saetze)}`).join(' | '), t.notiz]);
+  const z = [['Datum', 'Kalenderwoche', 'Sportart', 'Dauer (h:mm)', 'Dauer (Minuten)', 'Distanz (km)', 'Höhenmeter (hm)', 'Durchschnittspuls', 'Anstrengung (1-10)', 'Befinden', 'Übungen', 'Cardio-Geräte', 'Notiz']];
+  for (const t of T) z.push([datum(t.datum), kw(t.datum).w, sport(t.sport).name, dauer(t.dauer), t.dauer, text(t.distanz), text(t.hm), text(t.puls), text(t.anstrengung), BEFINDEN[t.befinden || 0], (t.uebungen || []).map(u => `${u.name}: ${satzText(u.saetze)}`).join(' | '), (t.cardio || []).map(c => `${c.name}: ${cardioText(c)}`).join(' | '), t.notiz]);
   return '\ufeff' + z.map(r => r.map(q).join(';')).join('\r\n');
 }
 function herunterladen(inhalt, name, typ) {
@@ -463,7 +511,7 @@ async function gesichert() { E.letzteSicherung = Date.now(); await speichereMeta
 function pruefe(roh) {
   let d; try { d = JSON.parse(roh.replace(/^\ufeff/, '')); } catch (e) { throw Error('Die Datei ist keine gültige JSON-Datei.'); }
   if (d?.app !== 'trainingstagebuch' || !Array.isArray(d.trainings)) throw Error('Das ist keine Sicherung aus dem Trainingstagebuch.');
-  if (d.version > 1) throw Error('Die Sicherung stammt aus einer neueren App-Version.');
+  if (d.version > 2) throw Error('Die Sicherung stammt aus einer neueren App-Version.');
   const n = (v, max) => typeof v === 'number' && v > 0 && v <= max ? v : null, str = (v, l) => typeof v === 'string' ? v.slice(0, l) : '';
   const idOk = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v), ids = new Set(), trainings = [];
   let kaputt = 0;
@@ -473,6 +521,8 @@ function pruefe(roh) {
     const x = {id: t.id, datum: t.datum, sport: t.sport, dauer: Math.round(t.dauer), distanz: n(t.distanz, 2000), hm: n(t.hm, 30000), puls: n(t.puls, 250), anstrengung: n(t.anstrengung, 10), befinden: Number.isInteger(t.befinden) ? n(t.befinden, 5) : null, notiz: str(t.notiz, 2000), erstellt: n(t.erstellt, 9e15) || Date.now(), geaendert: n(t.geaendert, 9e15) || 0};
     const u = (Array.isArray(t.uebungen) ? t.uebungen : []).map(u => ({name: str(u?.name, 80).trim(), saetze: (Array.isArray(u?.saetze) ? u.saetze : []).filter(s => n(s?.wdh, 1000)).map(s => ({wdh: s.wdh, kg: n(s.kg, 1000) || 0}))})).filter(u => u.name && u.saetze.length);
     if (u.length) x.uebungen = u;
+    const c = (Array.isArray(t.cardio) ? t.cardio : []).map(c => ({name: str(c?.name, 80).trim(), min: n(c?.min, 1440), menge: n(c?.menge, 100000), einheit: EINHEITEN.includes(c?.einheit) ? c.einheit : 'km'})).filter(c => c.name && (c.min || c.menge));
+    if (c.length) x.cardio = c;
     trainings.push(x);
   }
   const e = d.einstellungen || {}, neu = klon(STANDARD);
@@ -546,7 +596,7 @@ const AKTION = {
   install: async () => { const e = installEvent; installEvent = null; await e?.prompt(); zeige(); },
   'vorschlag-ja': async () => { const mo = montag(heute()), v = zielVorschlag(mo); if (v) await setzeZiel(mo, {min: v.min, n: v.n, ...(v.erholung ? {erholung: true} : {})}); },
   'vorschlag-nein': async () => { const mo = montag(heute()), b = basis(mo); await setzeZiel(mo, {min: b.min, n: b.n}); },
-  sport: b => { F.sport = b.dataset.v; if (sport(F.sport).felder.includes('kraft') && !F.uebungen.length && !T.some(t => t.sport === F.sport && t.uebungen?.length)) F.uebungen.push({name: '', saetze: [{wdh: '', kg: ''}]}); neuZeichnen(); },
+  sport: b => { F.sport = b.dataset.v; if (sport(F.sport).felder.includes('kraft') && !F.uebungen.length && !F.cardio.length && !T.some(t => t.sport === F.sport && (t.uebungen?.length || t.cardio?.length))) F.uebungen.push({name: '', saetze: [{wdh: '', kg: ''}]}); neuZeichnen(); },
   dauer: b => { F.std = String(Math.floor(b.dataset.v / 60)); F.min = String(b.dataset.v % 60); neuZeichnen(); },
   anstrengung: b => { const v = +b.dataset.v; F.anstrengung = F.anstrengung === v ? 0 : v; neuZeichnen(); },
   befinden: b => { const v = +b.dataset.v; F.befinden = F.befinden === v ? 0 : v; neuZeichnen(); },
@@ -555,7 +605,10 @@ const AKTION = {
   satz: b => { const u = F.uebungen[+b.dataset.i]; u.saetze.push({...(u.saetze.at(-1) || {wdh: '', kg: ''})}); neuZeichnen(); },
   'satz-weg': b => { F.uebungen[+b.dataset.i].saetze.splice(+b.dataset.j, 1); neuZeichnen(); },
   uebernehmen: b => { const u = F.uebungen[+b.dataset.i], v = kraftVorschlag(u.name, F.datum, F.id); if (v) u.saetze = zuText(v.neu); neuZeichnen(); },
-  wiederholen: b => { const t = T.find(x => x.id === b.dataset.v); F.uebungen = t.uebungen.map(u => ({name: u.name, saetze: zuText(kraftVorschlag(u.name, F.datum, F.id)?.neu || u.saetze)})); neuZeichnen(); },
+  wiederholen: b => { const t = T.find(x => x.id === b.dataset.v); F.cardio = (t.cardio || []).map(c => cardioZuText(cardioVorschlag(c.name, F.datum, F.id)?.neu || c)); F.uebungen = (t.uebungen || []).map(u => ({name: u.name, saetze: zuText(kraftVorschlag(u.name, F.datum, F.id)?.neu || u.saetze)})); neuZeichnen(); },
+  cardio: b => { const g = b.dataset.v; F.cardio.push({name: g, min: '', menge: '', einheit: einheitFuer(g)}); neuZeichnen(`#c-${F.cardio.length - 1}-${g ? 'min' : 'name'}`); },
+  'cardio-weg': b => { F.cardio.splice(+b.dataset.i, 1); neuZeichnen(); },
+  'cardio-uebernehmen': b => { const i = +b.dataset.i, v = cardioVorschlag(F.cardio[i].name, F.datum, F.id); if (v) F.cardio[i] = cardioZuText({...v.neu, name: F.cardio[i].name}); neuZeichnen(); },
   speichern,
   abbrechen: () => { const war = F?.id; loescheEntwurf(); geh(war ? '#verlauf' : '#start'); },
   verwerfen: () => { loescheEntwurf(); zeige(); },
@@ -589,8 +642,9 @@ document.addEventListener('click', e => {
   const f = AKTION[b.dataset.a]; if (f) Promise.resolve(f(b)).catch(x => fehlerSpeichern(x));
 });
 document.addEventListener('input', e => {
-  const d = e.target.dataset; if (!F || !(d.f || d.u || d.s)) return;
+  const d = e.target.dataset; if (!F || !(d.f || d.u || d.s || d.c)) return;
   if (d.f) F[d.f] = e.target.value;
+  else if (d.c) { const [i, k] = d.c.split(','), c = F.cardio[+i]; c[k] = e.target.value; }
   else if (d.u) F.uebungen[+d.u].name = e.target.value;
   else { const [i, j, k] = d.s.split(','); F.uebungen[+i].saetze[+j][k] = e.target.value; }
   merkeEntwurf();
@@ -601,7 +655,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'a-sport') { S.aSport = t.value; zeige(); }
   else if (t.id === 'datei') { const f = t.files[0]; t.value = ''; if (f) importiere(f); }
   // Erst nach dem Tippen neu zeichnen, damit ein gleichzeitiger Klick nicht verloren geht
-  else if (t.dataset.u || t.dataset.f === 'datum') setTimeout(() => { if (F && formAktiv()) { const a = document.activeElement?.id; neuZeichnen(); if (a) $('#' + a)?.focus({preventScroll: true}); } }, 250);
+  else if (t.dataset.u || t.dataset.f === 'datum' || t.dataset.c?.endsWith(',name')) setTimeout(() => { if (F && formAktiv()) { const c = t.dataset.c && F.cardio[parseInt(t.dataset.c)]; if (c && !c.menge) c.einheit = einheitFuer(c.name); const a = document.activeElement?.id; neuZeichnen(); if (a) $('#' + a)?.focus({preventScroll: true}); } }, 250);
 });
 addEventListener('hashchange', zeige);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { setzeTheme(); if (!formAktiv()) zeige(); });
