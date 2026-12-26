@@ -2,6 +2,13 @@
 'use strict';
 
 /* ---------- 1. Grundeinstellungen ---------- */
+// Trainingsplan: Übung, Sätze, Wiederholungen von–bis, Gewichtsschritt in kg
+const U = (name, saetze, von, bis, schritt) => ({name, saetze, von, bis, schritt});
+const PLAN = [
+  {name: 'Tag 1: Beine und Po', cardio: 15, uebungen: [U('Beinpresse', 3, 8, 12, 10), U('Leg curl', 3, 8, 12, 5), U('Abductor', 3, 8, 12, 2.5), U('Latzug', 4, 8, 12, 5), U('Brust', 3, 8, 12, 2.5), U('Situps mit angehobenen Knien', 3, 20, 30, 1)]},
+  {name: 'Tag 2: Oberkörper', cardio: 10, uebungen: [U('Rudern sitzend (Kabelzug)', 4, 8, 12, 2.5), U('Bankdrücken', 3, 8, 12, 2.5), U('Sitzend Hantel nach oben', 3, 8, 12, 1), U('Seitl. Schulter heben (Nussknacker)', 3, 8, 12, 1), U('Bizeps mit Hantel', 3, 8, 12, 1), U('Trizeps', 3, 8, 12, 2.5), U('Lunches', 2, 12, 20, 1)]},
+  {name: 'Tag 3: Rücken, Po, Bauch', cardio: 15, uebungen: [U('Kniebeugen', 3, 8, 12, 1), U('Lendenwirbel heben', 3, 8, 12, 2), U('Latzug', 3, 8, 12, 5), U('Schulter heben', 3, 8, 12, 1), U('Abductor', 3, 8, 12, 2.5), U('Bauch seitl.', 2, 12, 20, 2), U('Beinheben', 2, 12, 20, 1)]}
+];
 const STANDARD = {
   sportarten: [
     {id: 'skitouring', name: 'Skitouring', farbe: 1, felder: ['distanz', 'hm', 'puls'], wert: 'hmh'},
@@ -18,14 +25,15 @@ const STANDARD = {
   steigern: true,
   wdhMin: 8, wdhMax: 12, kgSchritt: 2.5,
   theme: 'auto',
+  plan: PLAN,
   letzteSicherung: null
 };
 const FARBEN = {1: ['#257de0', '#338ced'], 2: ['#f47230', '#e76624'], 3: ['#00b894', '#00a888'], 4: ['#f2a600', '#d28e05'],
   5: ['#ee7fac', '#e24d8b'], 6: ['#008a17', '#0aac23'], 7: ['#6a4ce2', '#9887ef'], 8: ['#ec4647', '#eb6263']};
 const FELDER = {distanz: 'Distanz (km)', hm: 'Höhenmeter (hm)', puls: 'Durchschnittspuls', kraft: 'Übungen mit Sätzen und Cardio-Geräte'};
 const EINHEITEN = ['Stockwerke', 'm', 'km', 'kcal'];
-const GERAETE = ['Stepper', 'Rudergerät', 'Laufband', 'Crosstrainer', 'Ergometer'];
-const einheitFuer = n => /step|trepp|stair/i.test(n) ? 'Stockwerke' : /ruder/i.test(n) ? 'm' : 'km';
+const GERAETE = ['Stiegen steigen', 'Rudern', 'Radfahren', 'Laufband', 'Crosstrainer'];
+const einheitFuer = n => /stieg|step|trepp|stair/i.test(n) ? 'Stockwerke' : /ruder/i.test(n) ? 'm' : 'km';
 const WERTE = {'': 'Kein Leistungswert', hmh: 'Höhenmeter pro Stunde', tempo: 'Tempo (min/km)', kmh: 'Geschwindigkeit (km/h)'};
 const BEFINDEN = ['', 'Sehr schlecht', 'Schlecht', 'Mittel', 'Gut', 'Sehr gut'];
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -132,17 +140,40 @@ function letzteUebung(name, bis, ohne) {
   }
   return null;
 }
+const planUebung = name => { for (const d of E.plan) { const u = d.uebungen.find(u => gleich(u.name, name)); if (u) return u; } return null; };
+const kraftSport = () => E.sportarten.find(s => s.felder.includes('kraft') && !s.aus);
+// Nächster Plantag: der erste, der diese Woche noch fehlt
+function naechsterTag() {
+  const mo = montag(heute()), da = new Set(zwischen(mo, plus(mo, 6)).map(t => t.planTag));
+  const i = E.plan.findIndex((d, i) => d.uebungen.length && !da.has(i + 1));
+  return i < 0 || !kraftSport() ? null : i;
+}
+// Füllt das Formular mit den Übungen eines Plantags. Erholungswoche: ein Satz weniger.
+// Gewicht wie zuletzt: in der Erholungswoche, in der ersten Planwoche und nach mehr als 3 Wochen Pause
+function ladePlan(i) {
+  const d = E.plan[i], erholung = W[montag(F.datum)]?.erholung;
+  F.planTag = i + 1;
+  F.uebungen = d.uebungen.map(u => {
+    const v = kraftVorschlag(u.name, F.datum, F.id), n = Math.max(1, u.saetze - (erholung ? 1 : 0));
+    const halten = v && (erholung || F.datum < plus(E.start, 7) || tageZw(v.datum, F.datum) > 21);
+    let s = v ? (halten ? v.letzte : v.neu).slice(-n) : [];
+    while (v && s.length < n) s = [...s, s.at(-1)];
+    return {name: u.name, plan: `${n} ${n === 1 ? 'Satz' : 'Sätze'} mit ${u.von}–${u.bis} Wiederholungen`, saetze: v ? zuText(s) : Array.from({length: n}, () => ({wdh: '', kg: ''}))};
+  });
+  F.cardio = d.cardio ? [{name: 'Stiegen steigen', min: String(d.cardio), menge: '', einheit: 'Stockwerke', plan: true}] : [];
+}
 // Kraft: zuerst mehr Wiederholungen, dann mehr Gewicht
 function kraftVorschlag(name, bis, ohne) {
   if (!name.trim()) return null;
   const l = letzteUebung(name, bis, ohne);
   if (!l) return null;
   const s = klon(l.u.saetze), top = Math.max(...s.map(x => x.kg)), oben = s.filter(x => x.kg === top), min = Math.min(...oben.map(x => x.wdh));
+  const pl = planUebung(name), von = pl?.von || E.wdhMin, bisW = pl?.bis || E.wdhMax, schritt = pl?.schritt || E.kgSchritt;
   let grund;
   if (l.t.anstrengung >= 9) grund = 'Letztes Mal war sehr anstrengend, daher gleich bleiben.';
-  else if (top > 0 && min >= E.wdhMax) { oben.forEach(x => { x.kg = +(x.kg + E.kgSchritt).toFixed(2); x.wdh = E.wdhMin; }); grund = `Alle schweren Sätze mit ${E.wdhMax} oder mehr geschafft: mehr Gewicht.`; }
-  else if (top === 0 && min >= 20) grund = 'Wähle eine schwierigere Variante oder nimm Zusatzgewicht.';
-  else { s.forEach(x => { const max = x.kg ? E.wdhMax : 20; if (x.wdh < max) x.wdh++; }); grund = 'Eine Wiederholung mehr pro Satz.'; }
+  else if (top > 0 && min >= bisW) { oben.forEach(x => { x.kg = +(x.kg + schritt).toFixed(2); x.wdh = von; }); grund = `Alle schweren Sätze mit ${bisW} oder mehr geschafft: mehr Gewicht.`; }
+  else if (top === 0 && min >= Math.max(20, pl?.bis || 0)) grund = 'Wähle eine schwierigere Variante oder nimm Zusatzgewicht.';
+  else { s.forEach(x => { const max = x.kg ? bisW : Math.max(20, pl?.bis || 0); if (x.wdh < max) x.wdh++; }); grund = 'Eine Wiederholung mehr pro Satz.'; }
   return {letzte: l.u.saetze, datum: l.t.datum, neu: s, grund};
 }
 // Cardio-Gerät: zuerst mehr Menge in gleicher Zeit, ohne Menge etwas mehr Minuten
@@ -225,6 +256,7 @@ function start() {
   const proTag = TAGE.map((_, i) => summe(a.filter(t => t.datum === plus(mo, i)), t => t.dauer)), max = Math.max(60, ...proTag);
   const pz = (x, y) => y ? Math.min(100, x / y * 100) : 0;
   const balken = (x, y, n) => `<div class="balken" role="progressbar" aria-label="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pz(x, y))}"><i style="width:${pz(x, y)}%"></i></div>`;
+  const pt = naechsterTag();
   const fertig = s.min >= z.min && s.n >= z.n;
   let info = '';
   if (fertig) info = 'Wochenziel erreicht. Stark!';
@@ -238,6 +270,7 @@ function start() {
     <div class="tage">${proTag.map((m, i) => `<div class="${plus(mo, i) === h ? 'heute' : ''}" title="${TAGE[i]}: ${dauer(m)} h">${m ? dauer(m) : ''}<i style="height:${m / max * 56}px"></i><span>${TAGE[i]}</span></div>`).join('')}</div>
     ${info ? `<p>${esc(info)}</p>` : ''}</section>
     <a class="btn voll gross" href="#neu">Training eintragen</a>
+    ${pt == null ? '' : `<section class="karte"><h3>${pt > 1 ? 'Wenn Zeit ist: ' : 'Als Nächstes: '}${esc(E.plan[pt].name)}</h3><p class="klein">${E.plan[pt].uebungen.map(u => esc(u.name)).join(', ')}</p><div class="knopfe"><button data-a="plan-start" data-v="${pt}">Diesen Tag starten</button></div></section>`}
     ${v ? `<section class="karte"><h3>Vorschlag für KW ${kw(mo).w}: ${esc(v.titel)}</h3><p>${dauer(v.min)} Stunden und ${v.n} ${v.n === 1 ? 'Training' : 'Trainings'}</p><p class="klein">${esc(v.grund)}</p><div class="knopfe"><button class="voll" data-a="vorschlag-ja">Übernehmen</button><button data-a="vorschlag-nein">Ziel nicht ändern</button></div></section>` : ''}
     ${sichern ? `<section class="karte"><h3>Zeit für eine Sicherung</h3><p>${E.letzteSicherung ? `Deine letzte Sicherung war am ${datum(iso(new Date(E.letzteSicherung)))}.` : 'Du hast deine Trainings noch nie gesichert.'}</p><div class="knopfe"><button class="voll" data-a="json">Jetzt sichern</button></div></section>` : ''}
     ${installEvent ? `<section class="karte"><h3>App installieren</h3><p>Lege das Trainingstagebuch auf deinen Startbildschirm.</p><div class="knopfe"><button class="voll" data-a="install">Installieren</button></div></section>` : ''}
@@ -255,7 +288,7 @@ function formular(id) {
   try { e = JSON.parse(localStorage.getItem(ENTWURF)); } catch (x) { /* kein Entwurf */ }
   if (e && e.id === (id || null) && Array.isArray(e.uebungen)) { F = e; F.cardio ||= []; F.wieder = true; }
   else if (t) F = {id: t.id, datum: t.datum, sport: t.sport, std: String(Math.floor(t.dauer / 60)), min: String(t.dauer % 60), distanz: text(t.distanz), hm: text(t.hm), puls: text(t.puls),
-    anstrengung: t.anstrengung || 0, befinden: t.befinden || 0, notiz: t.notiz || '', uebungen: (t.uebungen || []).map(u => ({name: u.name, saetze: u.saetze.map(s => ({wdh: text(s.wdh), kg: text(s.kg)}))})), cardio: (t.cardio || []).map(cardioZuText)};
+    anstrengung: t.anstrengung || 0, befinden: t.befinden || 0, notiz: t.notiz || '', uebungen: (t.uebungen || []).map(u => ({name: u.name, saetze: u.saetze.map(s => ({wdh: text(s.wdh), kg: text(s.kg)}))})), cardio: (t.cardio || []).map(cardioZuText), planTag: t.planTag || 0};
   else F = {id: null, datum: heute(), sport: '', std: '', min: '', distanz: '', hm: '', puls: '', anstrengung: 0, befinden: 0, notiz: '', uebungen: [], cardio: []};
   zeichneFormular();
 }
@@ -283,21 +316,22 @@ function zeichneFormular(fehler) {
 }
 function kraftFelder() {
   const letztes = !F.uebungen.length && !F.cardio.length && T.find(t => t.sport === F.sport && t.id !== F.id && (t.uebungen?.length || t.cardio?.length));
-  return `<div class="feld"><div class="titel">Übungen</div>${letztes ? `<button type="button" data-a="wiederholen" data-v="${esc(letztes.id)}">Übungen vom ${datum(letztes.datum)} laden, leicht gesteigert</button>` : ''}
+  const leer = !F.id && !F.cardio.length && F.uebungen.every(u => !u.name.trim());
+  return `<div class="feld">${leer ? `<div class="titel">Trainingsplan</div><div class="gitter" style="margin-bottom:18px">${E.plan.map((d, i) => d.uebungen.length ? `<button type="button" data-a="plan-laden" data-v="${i}">${esc(d.name)}</button>` : '').join('')}</div>` : ''}<div class="titel">Übungen</div>${F.planTag && !F.id ? '<p class="klein">Aus deinem Plan vorausgefüllt. Ändere beim Eintragen, was du wirklich geschafft hast, und entferne, was du auslässt.</p>' : ''}${letztes ? `<button type="button" data-a="wiederholen" data-v="${esc(letztes.id)}">Übungen vom ${datum(letztes.datum)} laden, leicht gesteigert</button>` : ''}
   ${F.uebungen.map((u, i) => {
     const v = kraftVorschlag(u.name, F.datum, F.id);
     return `<div class="uebung"><div class="zeile"><label>Übung ${i + 1}<input id="u-${i}" data-u="${i}" list="namen" maxlength="80" autocomplete="off" value="${esc(u.name)}"></label><button type="button" class="link" style="flex:none" data-a="uebung-weg" data-i="${i}">Entfernen</button></div>
-    ${v ? `<div class="tipp">Letztes Mal (${datum(v.datum)}): ${satzText(v.letzte)}<br><b>Heute: ${satzText(v.neu)}</b><br><span class="klein">${esc(v.grund)}</span><div class="knopfe" style="margin-top:8px"><button type="button" data-a="uebernehmen" data-i="${i}">Vorschlag eintragen</button></div></div>` : ''}
+    ${u.plan ? `<div class="tipp"><b>Plan: ${esc(u.plan)}</b><br>${v ? `Letztes Mal (${datum(v.datum)}): ${satzText(v.letzte)}` : 'Noch kein Gewicht bekannt. Nimm eines, bei dem am Ende noch etwa 2 saubere Wiederholungen gehen.'}</div>` : v ? `<div class="tipp">Letztes Mal (${datum(v.datum)}): ${satzText(v.letzte)}<br><b>Heute: ${satzText(v.neu)}</b><br><span class="klein">${esc(v.grund)}</span><div class="knopfe" style="margin-top:8px"><button type="button" data-a="uebernehmen" data-i="${i}">Vorschlag eintragen</button></div></div>` : ''}
     <div class="satz kopf"><span></span><span>Wdh.</span><span>Gewicht (kg)</span><span></span></div>
     ${u.saetze.map((s, j) => `<div class="satz"><b>${j + 1}</b><input id="s-${i}-${j}-w" aria-label="Satz ${j + 1} Wiederholungen" data-s="${i},${j},wdh" inputmode="numeric" autocomplete="off" value="${esc(s.wdh)}"><input id="s-${i}-${j}-k" aria-label="Satz ${j + 1} Gewicht in kg" data-s="${i},${j},kg" inputmode="decimal" autocomplete="off" value="${esc(s.kg)}"><button type="button" aria-label="Satz ${j + 1} entfernen" data-a="satz-weg" data-i="${i}" data-j="${j}">✕</button></div>`).join('')}
     <button type="button" style="margin-top:10px;width:100%" data-a="satz" data-i="${i}">+ Satz</button></div>`;
   }).join('')}<button type="button" style="margin-top:10px;width:100%" data-a="uebung">+ Übung</button></div>
   <div class="feld"><div class="titel">Cardio-Geräte</div>${F.cardio.map((c, i) => {
-    const v = cardioVorschlag(c.name, F.datum, F.id);
+    const v = c.plan ? null : cardioVorschlag(c.name, F.datum, F.id);
     return `<div class="uebung"><div class="zeile"><label>Gerät<input id="c-${i}-name" data-c="${i},name" list="geraete" maxlength="80" autocomplete="off" value="${esc(c.name)}"></label><button type="button" class="link" style="flex:none" data-a="cardio-weg" data-i="${i}">Entfernen</button></div>
     ${v ? `<div class="tipp">Letztes Mal (${datum(v.datum)}): ${cardioText(v.letzte)}<br><b>Heute: ${cardioText(v.neu)}</b><br><span class="klein">${esc(v.grund)}</span><div class="knopfe" style="margin-top:8px"><button type="button" data-a="cardio-uebernehmen" data-i="${i}">Vorschlag eintragen</button></div></div>` : ''}
     <div class="cardio"><label class="klein">Minuten<input id="c-${i}-min" data-c="${i},min" inputmode="numeric" autocomplete="off" value="${esc(c.min)}"></label><label class="klein">Menge<input id="c-${i}-menge" data-c="${i},menge" inputmode="decimal" autocomplete="off" value="${esc(c.menge)}"></label><label class="klein">Einheit<select id="c-${i}-einheit" data-c="${i},einheit">${EINHEITEN.map(e => `<option ${e === c.einheit ? 'selected' : ''}>${e}</option>`).join('')}</select></label></div></div>`;
-  }).join('')}<div class="knopfe">${['Stepper', 'Rudergerät'].map(g => `<button type="button" data-a="cardio" data-v="${g}">+ ${g}</button>`).join('')}<button type="button" data-a="cardio" data-v="">+ Anderes Gerät</button></div>
+  }).join('')}<div class="knopfe">${['Stiegen steigen', 'Rudern', 'Radfahren'].map(g => `<button type="button" data-a="cardio" data-v="${g}">+ ${g}</button>`).join('')}<button type="button" data-a="cardio" data-v="">+ Anderes Gerät</button></div>
   <datalist id="geraete">${[...new Set([...GERAETE, ...T.flatMap(t => (t.cardio || []).map(c => c.name))])].map(g => `<option value="${esc(g)}">`).join('')}</datalist></div>`;
 }
 const zuText = s => s.map(x => ({wdh: text(x.wdh), kg: text(x.kg)}));
@@ -336,11 +370,13 @@ function baue() {
     }
     if (!u.name.trim() && !saetze.length) continue;
     if (!u.name.trim()) throw Error('Bitte bei jeder Übung einen Namen eingeben.');
+    if (!saetze.length && u.plan) continue;       // geplante, aber nicht gemachte Übung
     if (!saetze.length) throw Error(`${u.name}: Bitte mindestens einen Satz eintragen.`);
     ueb.push({name: u.name.trim(), saetze});
   }
   if (ueb.length) t.uebungen = ueb;
   if (cardio.length) t.cardio = cardio;
+  if (F.planTag && (ueb.length || cardio.length)) t.planTag = F.planTag;
   return t;
 }
 
@@ -446,6 +482,7 @@ function einstellungen() {
     <p class="klein">Aktueller Start: ${datum(E.start)}, KW ${kw(E.start).w}. Ziel geschafft: rund 5 % mehr. Jede vierte Woche ist zur Erholung leichter. Du entscheidest immer selbst.</p>
     <div class="feld"><div class="titel">Krafttraining</div><div class="zeile">${zf('e-wmin', 'Wdh. von', E.wdhMin)}${zf('e-wmax', 'Wdh. bis', E.wdhMax)}${zf('e-kg', 'Schritt (kg)', E.kgSchritt, 'decimal')}</div></div>
     <p class="fehler" id="fehler" role="alert"></p><button class="voll" data-a="ziel-speichern" style="width:100%">Ziel und Steigerung speichern</button>
+    <h2>Trainingsplan</h2><ul class="liste">${E.plan.map((d, i) => `<li class="zeile" style="align-items:center;padding:6px 0"><span>${esc(d.name)}<br><span class="klein">${d.uebungen.length} Übungen</span></span><a class="btn" style="flex:none" href="#plan-${i + 1}">Ändern</a></li>`).join('')}</ul>
     <h2>Sportarten</h2><ul class="liste">${E.sportarten.map(s => `<li class="zeile" style="align-items:center;padding:6px 0"><span>${punkt(s)} ${esc(s.name)}${s.aus ? ' <span class="klein">(ausgeblendet)</span>' : ''}</span><button data-a="sport-edit" data-v="${esc(s.id)}" style="flex:none">Ändern</button></li>`).join('')}</ul><p><button data-a="sport-neu" style="width:100%">+ Sportart hinzufügen</button></p>
     <h2>Darstellung</h2>${umschalt('theme', E.theme, [['auto', 'Wie Handy'], ['light', 'Hell'], ['dark', 'Dunkel']])}
     <h2>Datensicherung</h2><p>${T.length} ${T.length === 1 ? 'Training' : 'Trainings'} gespeichert. Letzte Sicherung: ${E.letzteSicherung ? datum(iso(new Date(E.letzteSicherung))) : 'noch keine'}.</p>
@@ -453,7 +490,34 @@ function einstellungen() {
     <input type="file" id="datei" accept=".json,application/json,text/plain" hidden>
     <p class="klein">Deine Daten liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Nur eine Sicherungsdatei schützt davor.</p>
     <p class="klein">Schutz vor automatischem Löschen: ${schutz === true ? 'aktiv' : schutz === false ? 'vom Browser noch nicht zugesagt' : 'nicht feststellbar'}.</p>
-    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 2</p>`;
+    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 4</p>`;
+}
+let P = null;            // Plantag in Bearbeitung
+function planSeite(nr) {
+  if (!E.plan[nr]) { location.hash = '#einstellungen'; return; }
+  const d = E.plan[nr];
+  P = {nr, name: d.name, cardio: text(d.cardio || null), uebungen: d.uebungen.map(u => ({name: u.name, saetze: text(u.saetze), von: text(u.von), bis: text(u.bis), schritt: text(u.schritt)}))};
+  zeichnePlan();
+}
+function zeichnePlan() {
+  const namen = [...new Set([...T.flatMap(t => (t.uebungen || []).map(u => u.name)), ...E.plan.flatMap(d => d.uebungen.map(u => u.name))])].sort((a, b) => a.localeCompare(b, 'de'));
+  const f = (i, k, n, m) => `<label class="klein">${n}<input id="p-${i}-${k}" data-p="${i},${k}" inputmode="${m}" autocomplete="off" value="${esc(P.uebungen[i][k])}"></label>`;
+  app.innerHTML = `<h1>Plantag ändern</h1><label>Name<input id="p-name" data-p="name" maxlength="60" value="${esc(P.name)}"></label>
+    <label class="feld">Stiegen steigen zum Aufwärmen (Minuten)<input id="p-cardio" data-p="cardio" inputmode="numeric" autocomplete="off" value="${esc(P.cardio)}"></label>
+    ${P.uebungen.map((u, i) => `<div class="uebung"><div class="zeile"><label>Übung ${i + 1}<input id="p-${i}-name" data-p="${i},name" list="p-namen" maxlength="80" autocomplete="off" value="${esc(u.name)}"></label><button type="button" class="link" style="flex:none" data-a="plan-weg" data-i="${i}">Entfernen</button></div><div class="planzeile">${f(i, 'saetze', 'Sätze', 'numeric')}${f(i, 'von', 'Wdh. von', 'numeric')}${f(i, 'bis', 'Wdh. bis', 'numeric')}${f(i, 'schritt', '+ kg', 'decimal')}</div></div>`).join('')}
+    <button type="button" data-a="plan-neu" style="width:100%">+ Übung</button><p class="klein">„+ kg“ ist der Schritt, um den die App das Gewicht erhöht.</p>
+    <datalist id="p-namen">${namen.map(n => `<option value="${esc(n)}">`).join('')}</datalist><p class="fehler" id="fehler" role="alert"></p>
+    <div class="speichern"><button data-a="plan-abbrechen">Abbrechen</button><button class="voll" data-a="plan-speichern">Speichern</button></div>`;
+}
+function bauePlan() {
+  const f = (v, n, min, max, ganz) => { const x = lies(v, ganz); if (x == null || Number.isNaN(x) || x < min || x > max) throw Error(`${n}: Bitte eine Zahl von ${text(min)} bis ${max} eingeben.`); return x; };
+  if (!P.name.trim()) throw Error('Bitte einen Namen eingeben.');
+  const uebungen = P.uebungen.filter(u => u.name.trim()).map(u => {
+    const n = u.name.trim(), x = U(n, f(u.saetze, n + ', Sätze', 1, 20, true), f(u.von, n + ', Wdh. von', 1, 200, true), f(u.bis, n + ', Wdh. bis', 1, 200, true), f(u.schritt, n + ', + kg', .25, 50));
+    if (x.von >= x.bis) throw Error(`${n}: „Wdh. bis“ muss größer sein als „Wdh. von“.`);
+    return x;
+  });
+  return {name: P.name.trim(), cardio: P.cardio.trim() ? f(P.cardio, 'Stiegen steigen', 0, 600, true) : 0, uebungen};
 }
 async function sportBearbeiten(id) {
   const s = id ? E.sportarten.find(x => x.id === id) : {name: '', felder: ['distanz', 'hm', 'puls'], wert: ''}, n = T.filter(t => t.sport === id).length;
@@ -523,6 +587,7 @@ function pruefe(roh) {
     if (u.length) x.uebungen = u;
     const c = (Array.isArray(t.cardio) ? t.cardio : []).map(c => ({name: str(c?.name, 80).trim(), min: n(c?.min, 1440), menge: n(c?.menge, 100000), einheit: EINHEITEN.includes(c?.einheit) ? c.einheit : 'km'})).filter(c => c.name && (c.min || c.menge));
     if (c.length) x.cardio = c;
+    if (Number.isInteger(t.planTag) && t.planTag > 0 && t.planTag < 20) x.planTag = t.planTag;
     trainings.push(x);
   }
   const e = d.einstellungen || {}, neu = klon(STANDARD);
@@ -535,6 +600,8 @@ function pruefe(roh) {
   if (gueltig(e.start)) neu.start = montag(e.start);
   if (typeof e.steigern === 'boolean') neu.steigern = e.steigern;
   if (['auto', 'light', 'dark'].includes(e.theme)) neu.theme = e.theme;
+  neu.plan = !Array.isArray(e.plan) ? klon(E.plan) : e.plan.slice(0, 10).map((d, i) => ({name: str(d?.name, 60) || `Tag ${i + 1}`, cardio: n(d?.cardio, 600) || 0,
+    uebungen: (Array.isArray(d?.uebungen) ? d.uebungen : []).filter(u => str(u?.name, 80).trim()).map(u => { const von = n(u.von, 200) || 8, bis = n(u.bis, 200) || 12; return U(str(u.name, 80).trim(), n(u.saetze, 20) || 3, von, bis > von ? bis : von + 1, n(u.schritt, 50) || 2.5); })}));
   const w = {}; for (const [k, z] of Object.entries(d.wochenziele || {})) if (gueltig(k) && montag(k) === k && ziel(z)) w[k] = ziel(z);
   return {trainings, kaputt, einstellungen: neu, wochenziele: w};
 }
@@ -566,11 +633,11 @@ function setzeTheme() {
   try { localStorage.setItem('tt-theme', E.theme); } catch (e) { /* egal */ }
   $('meta[name=theme-color]').content = dunkel() ? '#0a4567' : '#00527f';
 }
-const formAktiv = () => /^#(neu|eintrag-)/.test(location.hash);
+const formAktiv = () => /^#(neu|eintrag-|plan-)/.test(location.hash);
 let hashAlt = null;
 function zeige() {
   const h = location.hash || '#start', y = scrollY;
-  if (h === '#neu') formular(); else if (h.startsWith('#eintrag-')) formular(h.slice(9));
+  if (h === '#neu') formular(); else if (h.startsWith('#eintrag-')) formular(h.slice(9)); else if (h.startsWith('#plan-')) planSeite(+h.slice(6) - 1);
   else ({'#verlauf': verlauf, '#auswertung': auswertung, '#einstellungen': einstellungen}[h] || start)();
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === h ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   scrollTo(0, h === hashAlt ? y : 0); hashAlt = h;
@@ -609,6 +676,16 @@ const AKTION = {
   cardio: b => { const g = b.dataset.v; F.cardio.push({name: g, min: '', menge: '', einheit: einheitFuer(g)}); neuZeichnen(`#c-${F.cardio.length - 1}-${g ? 'min' : 'name'}`); },
   'cardio-weg': b => { F.cardio.splice(+b.dataset.i, 1); neuZeichnen(); },
   'cardio-uebernehmen': b => { const i = +b.dataset.i, v = cardioVorschlag(F.cardio[i].name, F.datum, F.id); if (v) F.cardio[i] = cardioZuText({...v.neu, name: F.cardio[i].name}); neuZeichnen(); },
+  'plan-laden': b => { ladePlan(+b.dataset.v); neuZeichnen(); },
+  'plan-start': b => { const i = +b.dataset.v; addEventListener('hashchange', () => { if (!F) return; if (F.wieder) { toast('Du hast noch einen offenen Entwurf.'); return; } F.sport = kraftSport().id; ladePlan(i); neuZeichnen(); }, {once: true}); location.hash = '#neu'; },
+  'plan-weg': b => { P.uebungen.splice(+b.dataset.i, 1); const y = scrollY; zeichnePlan(); scrollTo(0, y); },
+  'plan-neu': () => { P.uebungen.push({name: '', saetze: '3', von: '8', bis: '12', schritt: '2,5'}); zeichnePlan(); $(`#p-${P.uebungen.length - 1}-name`).focus(); },
+  'plan-abbrechen': () => geh('#einstellungen'),
+  'plan-speichern': async () => {
+    let d; try { d = bauePlan(); } catch (e) { $('#fehler').textContent = e.message; $('#fehler').scrollIntoView({block: 'center'}); return; }
+    const alt = E.plan; E.plan = E.plan.map((x, i) => i === P.nr ? d : x);
+    try { await speichereMeta(); geh('#einstellungen'); toast('Plan gespeichert'); } catch (e) { E.plan = alt; fehlerSpeichern(e); }
+  },
   speichern,
   abbrechen: () => { const war = F?.id; loescheEntwurf(); geh(war ? '#verlauf' : '#start'); },
   verwerfen: () => { loescheEntwurf(); zeige(); },
@@ -642,7 +719,9 @@ document.addEventListener('click', e => {
   const f = AKTION[b.dataset.a]; if (f) Promise.resolve(f(b)).catch(x => fehlerSpeichern(x));
 });
 document.addEventListener('input', e => {
-  const d = e.target.dataset; if (!F || !(d.f || d.u || d.s || d.c)) return;
+  const d = e.target.dataset;
+  if (d.p && P) { const [i, k] = d.p.split(','); if (k) P.uebungen[+i][k] = e.target.value; else P[i] = e.target.value; return; }
+  if (!F || !(d.f || d.u || d.s || d.c)) return;
   if (d.f) F[d.f] = e.target.value;
   else if (d.c) { const [i, k] = d.c.split(','), c = F.cardio[+i]; c[k] = e.target.value; }
   else if (d.u) F.uebungen[+d.u].name = e.target.value;

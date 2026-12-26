@@ -96,3 +96,4 @@ dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog .knopfe{margin-t
 .hinweisleiste{background:var(--marke);color:#1b1500;padding:8px 16px;text-align:center}.hinweisleiste button{color:#1b1500;background:none;border-color:#1b1500;min-height:44px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:400px){.gitter button{padding:10px 9px;gap:7px;font-size:16px}.uebung{padding:12px 10px}.cardio{grid-template-columns:1fr 1fr 1.75fr;gap:6px}.cardio select{font-size:16px;padding:10px 2px}}
+.planzeile{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
