@@ -25,6 +25,7 @@ const STANDARD = {
   steigern: true,
   wdhMin: 8, wdhMax: 12, kgSchritt: 2.5,
   theme: 'auto',
+  kopfbild: 'kaiser',        // kaiser, foto oder ohne
   plan: PLAN,
   letzteSicherung: null
 };
@@ -72,6 +73,7 @@ const mittel = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const summe = (a, f) => a.reduce((x, y) => x + (f(y) || 0), 0);
 
 /* ---------- 3. Datenbank ---------- */
+let bild = null;         // eigenes Hintergrundfoto (nur auf diesem Gerät)
 let db, T = [], E = klon(STANDARD), W = {};   // Trainings, Einstellungen, Wochenziele
 function oeffne() {
   return new Promise((ok, nein) => {
@@ -93,8 +95,8 @@ function schreibe(fn) {
 const hole = r => new Promise((ok, nein) => { r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
 async function lade() {
   const t = db.transaction(['trainings', 'meta']), m = t.objectStore('meta');
-  const [a, e, w] = await Promise.all([hole(t.objectStore('trainings').getAll()), hole(m.get('einstellungen')), hole(m.get('wochenziele'))]);
-  T = sortiere(a); E = {...klon(STANDARD), ...e}; W = w || {};
+  const [a, e, w, b] = await Promise.all([hole(t.objectStore('trainings').getAll()), hole(m.get('einstellungen')), hole(m.get('wochenziele')), hole(m.get('bild'))]);
+  T = sortiere(a); E = {...klon(STANDARD), ...e}; W = w || {}; bild = b || null;
 }
 const sortiere = a => a.sort((x, y) => y.datum.localeCompare(x.datum) || (y.erstellt || 0) - (x.erstellt || 0));
 const speichereMeta = () => schreibe((_, m) => { m.put(E, 'einstellungen'); m.put(W, 'wochenziele'); });
@@ -251,6 +253,8 @@ const frage = (titel, txt, ja, gefahr) => dialog(`<h2>${esc(titel)}</h2><p>${esc
 const meldung = (titel, txt) => dialog(`<h2>${esc(titel)}</h2><p>${esc(txt)}</p><div class="knopfe"><button class="voll" value="ok">OK</button></div>`);
 
 /* ---------- 6. Startseite ---------- */
+// Zeichnung: Wilder Kaiser von Süden, vom Scheffauer (links) über Ellmauer Halt und Ellmauer Tor bis zur Maukspitze
+const KAISER = '<svg class="kaiser" viewBox="0 0 1200 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><circle cx="742" cy="46" r="20" class="k-s"/><polygon class="k-r" points="-5,278 -0,276 5,274 10,273 14,271 19,269 24,267 30,266 34,264 40,263 45,260 51,258 56,257 59,255 65,254 70,252 76,250 80,248 86,248 90,249 96,250 101,251 106,251 112,253 116,253 122,254 128,254 134,254 138,256 143,256 148,257 154,258 159,259 165,256 170,255 175,253 181,251 185,249 190,247 196,245 202,242 206,241 211,239 216,236 221,235 227,232 232,231 237,229 243,227 249,225 253,223 258,221 264,220 270,218 274,217 279,216 285,214 289,213 295,212 302,210 306,209 312,206 317,206 322,205 327,203 332,202 337,198 342,194 348,190 353,186 358,183 364,180 369,177 375,172 380,169 386,166 391,155 398,153 403,142 408,132 414,125 420,119 427,127 432,143 439,151 445,140 450,131 456,128 461,117 468,125 474,130 480,139 486,126 493,112 499,97 504,104 511,118 516,126 521,133 527,126 531,116 536,104 540,97 546,90 551,98 557,103 562,112 568,115 572,122 577,114 583,108 589,106 595,97 601,92 606,84 611,94 619,103 624,110 631,102 638,93 644,116 652,134 658,137 665,136 671,123 676,115 682,99 688,106 692,114 698,125 705,118 710,109 717,98 723,107 727,114 732,122 738,107 746,99 751,86 757,100 762,111 767,119 774,108 780,101 785,112 791,126 796,137 802,152 808,161 814,173 820,177 825,181 830,184 836,187 841,191 845,196 851,199 857,203 862,207 868,211 873,213 877,214 883,215 889,217 894,220 900,221 905,223 910,225 915,226 920,228 926,230 932,231 936,233 942,234 946,236 951,237 956,238 961,240 968,242 972,243 978,243 984,246 988,247 994,247 1000,249 1004,250 1010,251 1014,252 1020,253 1025,255 1030,256 1036,257 1041,259 1045,260 1052,261 1056,260 1061,261 1066,261 1072,263 1078,262 1081,264 1087,264 1091,264 1098,265 1102,267 1108,267 1112,268 1117,268 1123,268 1128,270 1133,269 1138,270 1143,270 1148,271 1153,272 1159,272 1164,273 1169,273 1174,274 1180,275 1184,276 1190,276 1195,277 1200,278 1205,278 1205,330 -5,330"/><polygon class="k-d" points="420,119 427,130 433,142 441,181 436,243 429,211 432,187 423,166 426,145"/><polygon class="k-d" points="461,117 467,125 474,132 482,169 477,243 470,210 473,186 464,165 467,143"/><polygon class="k-d" points="499,97 505,105 509,113 515,125 523,163 515,242 508,204 511,176 502,152 505,127"/><polygon class="k-d" points="546,90 551,95 556,104 562,110 566,115 574,152 562,242 555,202 558,173 549,148 552,122"/><polygon class="k-d" points="606,84 612,93 617,101 626,140 622,242 615,200 618,170 609,144 612,117"/><polygon class="k-d" points="638,93 644,116 654,164 654,242 647,203 650,175 641,150 644,125"/><polygon class="k-d" points="682,99 688,108 692,118 700,155 698,242 691,205 694,178 685,154 688,129"/><polygon class="k-d" points="717,98 721,105 726,113 734,152 733,242 726,204 729,177 720,152 723,128"/><polygon class="k-d" points="751,86 756,97 761,108 769,149 767,242 760,201 763,171 754,145 757,119"/><polygon class="k-d" points="780,101 784,112 790,125 796,135 802,148 809,161 816,203 796,243 789,205 792,178 783,155 786,131"/><polygon class="k-w" points="420,119 410,133 401,145 405,158 416,135 418,149 423,133"/><polygon class="k-w" points="461,117 455,127 449,135 453,148 457,133 459,147 464,131"/><polygon class="k-w" points="499,97 494,109 489,120 493,133 495,113 497,127 502,111"/><polygon class="k-w" points="546,90 539,103 533,113 537,126 542,106 544,120 549,104"/><polygon class="k-w" points="606,84 596,95 587,105 591,118 602,100 604,114 609,98"/><polygon class="k-w" points="638,93 634,98 630,103 634,116 634,109 636,123 641,107"/><polygon class="k-w" points="682,99 677,110 672,120 676,133 678,115 680,129 685,113"/><polygon class="k-w" points="717,98 711,106 706,113 710,126 713,114 715,128 720,112"/><polygon class="k-w" points="751,86 746,97 741,106 745,119 747,102 749,116 754,100"/><polygon class="k-w" points="780,101 776,106 773,111 777,124 776,117 778,131 783,115"/><polygon class="k-1" points="-5,239 -2,225 2,239 6,226 9,239 12,225 16,238 20,224 23,238 26,227 30,237 34,227 37,237 40,222 44,236 48,226 51,236 54,222 58,235 62,222 65,234 68,225 72,233 76,219 79,233 82,218 86,232 90,219 93,231 96,218 100,231 104,217 107,230 110,220 114,230 118,218 121,230 124,218 128,229 132,215 135,229 138,216 142,229 146,215 149,229 152,217 156,230 160,215 163,230 166,217 170,230 174,217 177,230 180,220 184,230 188,221 191,230 194,220 198,230 202,219 205,230 208,221 212,230 216,216 219,230 222,218 226,230 230,217 233,229 236,216 240,229 244,215 247,228 250,216 254,227 258,218 261,226 264,212 268,225 272,212 275,224 278,212 282,223 286,211 289,222 292,209 296,221 300,211 303,220 306,206 310,219 314,208 317,218 320,208 324,217 328,206 331,216 334,202 338,215 342,205 345,214 348,201 352,214 356,199 359,214 362,202 366,214 370,202 373,214 376,202 380,214 384,201 387,214 390,201 394,215 398,202 401,216 404,203 408,216 412,207 415,217 418,208 422,219 426,208 429,220 432,206 436,221 440,210 443,222 446,210 450,223 454,214 457,225 460,215 464,226 468,215 471,227 474,214 478,228 482,215 485,229 488,216 492,230 496,219 499,230 502,218 506,231 510,219 513,231 516,219 520,232 524,222 527,232 530,217 534,232 538,222 541,232 544,217 548,232 552,217 555,232 558,222 562,231 566,220 569,231 572,217 576,231 580,216 583,231 586,219 590,231 594,220 597,230 600,220 604,230 608,216 611,230 614,220 618,231 622,218 625,231 628,221 632,231 636,219 639,231 642,217 646,232 650,222 653,232 656,218 660,233 664,221 667,234 670,219 674,234 678,221 681,235 684,224 688,235 692,221 695,236 698,224 702,237 706,227 709,237 712,228 716,237 720,225 723,238 726,226 730,238 734,227 737,238 740,228 744,237 748,226 751,237 754,226 758,237 762,223 765,236 768,227 772,235 776,222 779,234 782,220 786,233 790,223 793,232 796,217 800,231 804,217 807,229 810,215 814,228 818,217 821,226 824,215 828,225 832,214 835,224 838,209 842,222 846,210 849,221 852,210 856,220 860,208 863,219 866,208 870,218 874,209 877,217 880,208 884,217 888,203 891,216 894,206 898,216 902,201 905,216 908,206 912,216 916,205 919,216 922,204 926,217 930,206 933,217 936,206 940,217 944,203 947,218 950,204 954,219 958,205 961,219 964,207 968,220 972,206 975,221 978,206 982,221 986,209 989,222 992,209 996,222 1000,213 1003,223 1006,210 1010,223 1014,212 1017,224 1020,210 1024,224 1028,211 1031,224 1034,213 1038,224 1042,215 1045,224 1048,209 1052,224 1056,214 1059,223 1062,212 1066,223 1070,212 1073,223 1076,212 1080,223 1084,209 1087,223 1090,208 1094,223 1098,212 1101,223 1104,210 1108,223 1112,212 1115,223 1118,210 1122,223 1126,212 1129,223 1132,213 1136,224 1140,214 1143,224 1146,214 1150,225 1154,211 1157,226 1160,214 1164,227 1168,217 1171,228 1174,214 1178,229 1182,214 1185,230 1188,219 1192,231 1196,222 1199,233 1202,222 1206,234 1210,224 1205,475 -5,475"/><polygon class="k-2" points="-5,261 -2,250 2,261 6,251 9,261 12,251 16,261 20,251 23,261 26,249 30,261 34,247 37,262 40,248 44,261 48,250 51,261 54,250 58,261 62,249 65,261 68,250 72,260 76,249 79,260 82,250 86,259 90,248 93,258 96,243 100,257 104,248 107,256 110,244 114,255 118,243 121,254 124,240 128,253 132,243 135,252 138,242 142,251 146,241 149,250 152,239 156,249 160,238 163,248 166,234 170,248 174,234 177,247 180,233 184,247 188,238 191,247 194,237 198,247 202,233 205,247 208,232 212,247 216,235 219,248 222,235 226,248 230,239 233,249 236,238 240,250 244,236 247,252 250,238 254,253 258,239 261,254 264,240 268,256 272,245 275,257 278,248 282,259 286,249 289,260 292,248 296,262 300,249 303,263 306,248 310,264 314,251 317,265 320,253 324,266 328,253 331,267 334,256 338,268 342,256 345,269 348,259 352,269 356,255 359,269 362,259 366,269 370,255 373,269 376,256 380,269 384,258 387,269 390,259 394,269 398,258 401,268 404,255 408,268 412,255 415,267 418,258 422,267 426,258 429,267 432,255 436,266 440,254 443,266 446,255 450,266 454,256 457,266 460,253 464,266 468,257 471,266 474,255 478,266 482,255 485,267 488,252 492,267 496,254 499,267 502,253 506,268 510,256 513,268 516,258 520,269 524,258 527,269 530,255 534,270 538,257 541,270 544,259 548,270 552,261 555,271 558,259 562,271 566,258 569,271 572,259 576,270 580,260 583,270 586,257 590,269 594,255 597,269 600,258 604,268 608,259 611,267 614,256 618,266 622,254 625,264 628,251 632,263 636,253 639,261 642,248 646,260 650,246 653,258 656,246 660,257 664,247 667,255 670,240 674,254 678,243 681,252 684,239 688,251 692,241 695,250 698,240 702,249 706,236 709,248 712,238 716,248 720,233 723,247 726,235 730,247 734,237 737,247 740,237 744,247 748,236 751,248 754,235 758,248 762,233 765,249 768,239 772,250 776,238 779,250 782,240 786,251 790,236 793,252 796,242 800,253 804,244 807,254 810,245 814,255 818,244 821,256 824,242 828,257 832,242 835,258 838,244 842,258 846,243 849,259 852,244 856,259 860,248 863,259 866,249 870,260 874,245 877,260 880,246 884,260 888,251 891,260 894,247 898,260 902,249 905,260 908,248 912,260 916,249 919,259 922,249 926,259 930,250 933,259 936,249 940,259 944,248 947,259 950,245 954,259 958,250 961,260 964,245 968,260 972,250 975,261 978,250 982,261 986,247 989,262 992,248 996,263 1000,251 1003,264 1006,255 1010,265 1014,253 1017,266 1020,255 1024,267 1028,253 1031,268 1034,258 1038,270 1042,258 1045,271 1048,256 1052,272 1056,263 1059,273 1062,261 1066,274 1070,260 1073,274 1076,261 1080,275 1084,266 1087,275 1090,266 1094,276 1098,266 1101,276 1104,261 1108,276 1112,265 1115,275 1118,262 1122,275 1126,260 1129,274 1132,263 1136,273 1140,263 1143,272 1146,257 1150,271 1154,258 1157,270 1160,259 1164,268 1168,255 1171,267 1174,256 1178,265 1182,255 1185,264 1188,255 1192,263 1196,249 1199,261 1202,247 1206,260 1210,247 1205,475 -5,475"/><polygon class="k-3" points="-5,289 19,288 43,289 67,291 91,295 115,300 139,305 163,308 187,310 211,309 235,308 259,306 283,305 307,304 331,304 355,305 379,306 403,306 427,305 451,302 475,298 499,293 523,289 547,287 571,287 595,288 619,292 643,295 667,298 691,301 715,302 739,302 763,301 787,301 811,302 835,304 859,307 883,310 907,312 931,312 955,311 979,308 1003,304 1027,299 1051,295 1075,292 1099,291 1123,292 1147,293 1171,295 1195,295 1205,475 -5,475"/></svg>';
 function start() {
   const h = heute(), mo = montag(h), a = zwischen(mo, plus(mo, 6)), s = summen(a), z = zielFuer(mo), v = zielVorschlag(mo);
   const proTag = TAGE.map((_, i) => summe(a.filter(t => t.datum === plus(mo, i)), t => t.dauer)), max = Math.max(60, ...proTag);
@@ -264,7 +268,8 @@ function start() {
   else if (h < E.start) info = `Die Steigerung startet am ${datum(E.start)} (KW ${kw(E.start).w}).`;
   const seit = E.letzteSicherung || (T.length ? Math.min(...T.map(t => t.erstellt || Date.now())) : null);
   const sichern = seit && Date.now() - seit > 14 * 864e5;
-  app.innerHTML = `<section class="woche"><h1>Woche ${kw(h).w}</h1><span class="klein">${datum(mo)} bis ${datum(plus(mo, 6))}</span>
+  const kb = E.kopfbild === 'foto' && !bild ? 'kaiser' : E.kopfbild;
+  app.innerHTML = `<section class="woche ${kb}">${kb === 'kaiser' ? KAISER : ''}<h1>Woche ${kw(h).w}</h1><span class="klein">${datum(mo)} bis ${datum(plus(mo, 6))}</span>
     <div class="ziele"><div><b>${dauer(s.min)}</b><span class="klein">von ${dauer(z.min)} Stunden</span>${balken(s.min, z.min, 'Stundenziel')}</div>
     <div><b>${s.n}</b><span class="klein">von ${z.n} Trainings</span>${balken(s.n, z.n, 'Trainingsziel')}</div></div>
     <div class="tage">${proTag.map((m, i) => `<div class="${plus(mo, i) === h ? 'heute' : ''}" title="${TAGE[i]}: ${dauer(m)} h">${m ? dauer(m) : ''}<i style="height:${m / max * 56}px"></i><span>${TAGE[i]}</span></div>`).join('')}</div>
@@ -275,6 +280,7 @@ function start() {
     ${sichern ? `<section class="karte"><h3>Zeit für eine Sicherung</h3><p>${E.letzteSicherung ? `Deine letzte Sicherung war am ${datum(iso(new Date(E.letzteSicherung)))}.` : 'Du hast deine Trainings noch nie gesichert.'}</p><div class="knopfe"><button class="voll" data-a="json">Jetzt sichern</button></div></section>` : ''}
     ${installEvent ? `<section class="karte"><h3>App installieren</h3><p>Lege das Trainingstagebuch auf deinen Startbildschirm.</p><div class="knopfe"><button class="voll" data-a="install">Installieren</button></div></section>` : ''}
     <h2>Letzte Einträge</h2>${T.length ? `<ul class="liste">${T.slice(0, 5).map(eintrag).join('')}</ul>` : '<p class="leer">Noch nichts eingetragen. Tippe auf „Training eintragen“.</p>'}`;
+  if (kb === 'foto') $('.woche').style.setProperty('--foto', `url("${bild}")`);
 }
 
 /* ---------- 7. Training eintragen und bearbeiten ---------- */
@@ -485,12 +491,14 @@ function einstellungen() {
     <h2>Trainingsplan</h2><ul class="liste">${E.plan.map((d, i) => `<li class="zeile" style="align-items:center;padding:6px 0"><span>${esc(d.name)}<br><span class="klein">${d.uebungen.length} Übungen</span></span><a class="btn" style="flex:none" href="#plan-${i + 1}">Ändern</a></li>`).join('')}</ul>
     <h2>Sportarten</h2><ul class="liste">${E.sportarten.map(s => `<li class="zeile" style="align-items:center;padding:6px 0"><span>${punkt(s)} ${esc(s.name)}${s.aus ? ' <span class="klein">(ausgeblendet)</span>' : ''}</span><button data-a="sport-edit" data-v="${esc(s.id)}" style="flex:none">Ändern</button></li>`).join('')}</ul><p><button data-a="sport-neu" style="width:100%">+ Sportart hinzufügen</button></p>
     <h2>Darstellung</h2>${umschalt('theme', E.theme, [['auto', 'Wie Handy'], ['light', 'Hell'], ['dark', 'Dunkel']])}
+    <div class="feld"><div class="titel">Bild auf der Startseite</div>${umschalt('kopfbild', E.kopfbild, [['kaiser', 'Kaiser'], ['foto', 'Mein Foto'], ['ohne', 'Ohne']])}
+    ${E.kopfbild === 'foto' ? '<button data-a="foto-neu">Anderes Foto wählen</button>' : ''}<p class="klein">Dein Foto bleibt nur auf diesem Gerät und ist nicht in der Sicherung enthalten.</p></div><input type="file" id="foto" accept="image/*" hidden>
     <h2>Datensicherung</h2><p>${T.length} ${T.length === 1 ? 'Training' : 'Trainings'} gespeichert. Letzte Sicherung: ${E.letzteSicherung ? datum(iso(new Date(E.letzteSicherung))) : 'noch keine'}.</p>
     <div class="gitter"><button data-a="json" class="voll">Sicherung speichern (JSON)</button>${kannTeilen() ? '<button data-a="teilen">Sicherung teilen, z. B. an Drive</button>' : ''}<button data-a="csv">Tabelle für Excel (CSV)</button><button data-a="import">Sicherung einlesen (JSON)</button></div>
     <input type="file" id="datei" accept=".json,application/json,text/plain" hidden>
     <p class="klein">Deine Daten liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Nur eine Sicherungsdatei schützt davor.</p>
     <p class="klein">Schutz vor automatischem Löschen: ${schutz === true ? 'aktiv' : schutz === false ? 'vom Browser noch nicht zugesagt' : 'nicht feststellbar'}.</p>
-    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 5</p>`;
+    ${installEvent ? '<button data-a="install">App installieren</button>' : ''}<p class="klein">Version 6</p>`;
 }
 let P = null;            // Plantag in Bearbeitung
 function planSeite(nr) {
@@ -600,6 +608,7 @@ function pruefe(roh) {
   if (gueltig(e.start)) neu.start = montag(e.start);
   if (typeof e.steigern === 'boolean') neu.steigern = e.steigern;
   if (['auto', 'light', 'dark'].includes(e.theme)) neu.theme = e.theme;
+  if (['kaiser', 'foto', 'ohne'].includes(e.kopfbild)) neu.kopfbild = e.kopfbild;
   neu.plan = !Array.isArray(e.plan) ? klon(E.plan) : e.plan.slice(0, 10).map((d, i) => ({name: str(d?.name, 60) || `Tag ${i + 1}`, cardio: n(d?.cardio, 600) || 0,
     uebungen: (Array.isArray(d?.uebungen) ? d.uebungen : []).filter(u => str(u?.name, 80).trim()).map(u => { const von = n(u.von, 200) || 8, bis = n(u.bis, 200) || 12; return U(str(u.name, 80).trim(), n(u.saetze, 20) || 3, von, bis > von ? bis : von + 1, n(u.schritt, 50) || 2.5); })}));
   const w = {}; for (const [k, z] of Object.entries(d.wochenziele || {})) if (gueltig(k) && montag(k) === k && ziel(z)) w[k] = ziel(z);
@@ -623,6 +632,19 @@ async function importiere(datei) {
   catch (x) { return fehlerSpeichern(x); }
   loescheEntwurf(); setzeTheme(); zeige();
   toast(v === 'ersetzen' ? `${a.length} Trainings eingelesen` : `${a.length} Trainings übernommen`);
+}
+
+// Verkleinert das gewählte Foto und speichert es auf dem Gerät
+async function fotoSpeichern(datei) {
+  let neu;
+  try {
+    const b = await createImageBitmap(datei), k = Math.min(1, 1400 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+    c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); neu = c.toDataURL('image/jpeg', .82);
+  } catch (e) { return meldung('Foto nicht lesbar', 'Bitte wähle ein anderes Foto, am besten ein JPG aus deiner Galerie.'); }
+  const alt = E.kopfbild; E.kopfbild = 'foto';
+  try { await schreibe((_, m) => { m.put(neu, 'bild'); m.put(E, 'einstellungen'); }); bild = neu; toast('Foto gespeichert'); } catch (e) { E.kopfbild = alt; fehlerSpeichern(e); }
+  zeige();
 }
 
 /* ---------- 12. Bedienung ---------- */
@@ -700,6 +722,8 @@ const AKTION = {
   art: b => { S.art = b.dataset.v; S.bezug = null; zeige(); }, metrik: b => { S.metrik = b.dataset.v; zeige(); },
   blatt: b => { S.bezug = zeitraum(S.art, S.bezug, +b.dataset.v).a; zeige(); }, saeule: b => { S.bezug = b.dataset.v; zeige(); },
   theme: async b => { E.theme = b.dataset.v; setzeTheme(); try { await speichereMeta(); } catch (e) { fehlerSpeichern(e); } zeige(); },
+  kopfbild: async b => { if (b.dataset.v === 'foto' && !bild) return $('#foto').click(); E.kopfbild = b.dataset.v; try { await speichereMeta(); } catch (e) { fehlerSpeichern(e); } zeige(); },
+  'foto-neu': () => $('#foto').click(),
   'ziel-speichern': async () => {
     let x; try { x = zielSpeichern(); } catch (e) { $('#fehler').textContent = e.message; return; }
     const alt = [E, W]; [E, W] = x;
@@ -733,6 +757,7 @@ document.addEventListener('change', e => {
   if (t.id === 'v-sport') { S.filter = t.value; S.menge = 50; zeige(); }
   else if (t.id === 'a-sport') { S.aSport = t.value; zeige(); }
   else if (t.id === 'datei') { const f = t.files[0]; t.value = ''; if (f) importiere(f); }
+  else if (t.id === 'foto') { const f = t.files[0]; t.value = ''; if (f) fotoSpeichern(f); }
   // Erst nach dem Tippen neu zeichnen, damit ein gleichzeitiger Klick nicht verloren geht
   else if (t.dataset.u || t.dataset.f === 'datum' || t.dataset.c?.endsWith(',name')) setTimeout(() => { if (F && formAktiv()) { const c = t.dataset.c && F.cardio[parseInt(t.dataset.c)]; if (c && !c.menge) c.einheit = einheitFuer(c.name); const a = document.activeElement?.id; neuZeichnen(); if (a) $('#' + a)?.focus({preventScroll: true}); } }, 250);
 });

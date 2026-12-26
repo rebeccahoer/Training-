@@ -98,3 +98,10 @@ dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog .knopfe{margin-t
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:400px){.gitter button{padding:10px 9px;gap:7px;font-size:16px}.uebung{padding:12px 10px}.cardio{grid-template-columns:1fr 1fr 1.75fr;gap:6px}.cardio select{font-size:16px;padding:10px 2px}}
 .planzeile{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+/* Bild im Kopf der Startseite */
+.woche{position:relative;overflow:hidden}.woche>*{position:relative}
+.woche.kaiser{background:linear-gradient(var(--k0),var(--k4) 45%)}.woche.kaiser .ziele,.woche.foto .ziele{margin-top:112px}
+.woche .kaiser{position:absolute;inset:0;width:100%;height:100%}
+.k-s{fill:var(--k5)}.k-r{fill:var(--k1)}.k-d{fill:var(--k2)}.k-w{fill:var(--k3)}.k-1{fill:var(--k6)}.k-2{fill:var(--k7)}.k-3{fill:var(--k8)}
+:root{--k0:light-dark(#ffc4db,#2f1a2b);--k1:light-dark(#e3c6e8,#6a4a6e);--k2:light-dark(#c9a9d8,#523a5b);--k3:light-dark(#fffafd,#a78bab);--k4:light-dark(#fff1e6,#5c2f47);--k5:light-dark(#fff3b8,#e8c7a0);--k6:light-dark(#cfe5cf,#3b4a45);--k7:light-dark(#dcefd6,#33403c);--k8:light-dark(#fde3ee,#4d2539)}
+.woche.foto{background:linear-gradient(color-mix(in srgb,var(--haupt) 85%,transparent) 66px,color-mix(in srgb,var(--haupt) 8%,transparent) 100px,color-mix(in srgb,var(--haupt) 8%,transparent) 145px,color-mix(in srgb,var(--haupt) 86%,transparent) 185px),var(--foto) center 30%/cover}
